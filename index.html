@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>하우스픽 화상수업실 (분할 창 모드)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body {
+      font-family: 'Pretendard', 'NanumSquare', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-slate-100 text-slate-800 select-none">
+
+  <!-- ==================== 1. 상단 화상 런처 & 컨트롤 바 ==================== -->
+  <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-30 shadow-sm">
+    <!-- 브랜드 영역 -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight tracking-tight">하우스픽 화상수업실</h1>
+        <p class="text-[11px] font-semibold text-indigo-600 leading-tight">분할 창 모드 (Split Popup)</p>
+      </div>
+    </div>
+
+    <!-- 중앙: 화상 서비스 선택 + 방 코드/직접 링크 + 실행 버튼 -->
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- 화상 서비스 선택 -->
+      <select id="providerSelect" onchange="handleProviderChange()"
+        class="text-xs font-semibold bg-slate-50 border border-slate-300 text-slate-700 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+        <option value="ffmuc" selected>Jitsi Meet (meet.ffmuc.net - 추천/무료)</option>
+        <option value="jitsi">Jitsi Meet (meet.jit.si)</option>
+        <option value="gmeet">Google Meet (새 회의 열기)</option>
+        <option value="custom">직접 링크 입력 (Zoom / Daily 등)</option>
+      </select>
+
+      <!-- 방 이름 입력 (Jitsi용) -->
+      <div id="roomInputWrap" class="flex items-center bg-slate-50 border border-slate-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500">
+        <span class="pl-2.5 pr-1 text-[11px] font-bold text-slate-400">방 이름</span>
+        <input id="roomCodeInput" type="text" value="Howspeak-Room-01" placeholder="방 이름 입력"
+          class="bg-transparent text-xs font-bold text-slate-800 px-1.5 py-2 w-36 focus:outline-none select-text" />
+      </div>
+
+      <!-- 직접 링크 입력 (Zoom / Daily 등) -->
+      <div id="customVideoUrlWrap" class="hidden flex items-center bg-slate-50 border border-slate-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500">
+        <span class="pl-2.5 pr-1 text-[11px] font-bold text-slate-400">URL</span>
+        <input id="customVideoUrlInput" type="url" placeholder="https://zoom.us/j/... 또는 Daily 링크"
+          class="bg-transparent text-xs font-medium text-slate-800 px-1.5 py-2 w-52 focus:outline-none select-text" />
+      </div>
+
+      <!-- 메인 CTA: 화상창 왼쪽에 띄우기 -->
+      <button onclick="launchSplitVideo()"
+        class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+        <span>📹</span>
+        <span>화상창 왼쪽에 띄우기</span>
+      </button>
+
+      <!-- 학생 초대 링크 복사 -->
+      <button onclick="copyInviteLink()"
+        class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold transition flex items-center gap-1.5">
+        <span>🔗</span>
+        <span>학생 초대 링크 복사</span>
+      </button>
+    </div>
+
+    <!-- 우측: 화면 여백 모드 토글 -->
+    <div class="flex items-center gap-2">
+      <button id="spacerToggleBtn" onclick="toggleLeftSpacer()"
+        class="px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200"
+        title="화상 팝업을 왼쪽에 띄워두고 이 브라우저를 최대화할 때 교재를 가리지 않게 왼쪽 35%를 비웁니다.">
+        <span id="spacerIcon">◧</span>
+        <span id="spacerLabel">왼쪽 35% 비우기</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 안내 팁 / 팝업 차단 폴백 배너 -->
+  <div id="tipBanner" class="bg-indigo-50 border-b border-indigo-100 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-800 shrink-0">
+    <div id="tipContent" class="flex items-center gap-2">
+      <span class="font-bold text-indigo-600">💡 수업 팁:</span>
+      <span><strong>[화상창 왼쪽에 띄우기]</strong>를 누른 뒤, 이 창을 오른쪽에 배치하거나 우측 상단 <strong>[왼쪽 35% 비우기]</strong>를 켜면 화상창이 교재를 가리지 않습니다.</span>
+    </div>
+    <button onclick="document.getElementById('tipBanner').classList.add('hidden')" class="text-indigo-400 hover:text-indigo-700 font-bold px-1.5">✕</button>
+  </div>
+
+  <!-- ==================== 2. 메인 작업 공간 (여백 스페이서 + 교재 보드) ==================== -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- 왼쪽 35% 여백 스페이서 (화상 팝업 자리 확보용) -->
+    <aside id="leftSpacer" class="hidden lg:hidden w-[35%] h-full bg-slate-200/70 border-r-2 border-dashed border-slate-300 shrink-0 flex-col items-center justify-center p-6 text-center transition-all">
+      <div class="w-14 h-14 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center text-2xl mb-3">📹</div>
+      <h2 class="text-sm font-extrabold text-slate-700 mb-1">화상 수업 창 자리 (35%)</h2>
+      <p class="text-xs text-slate-500 leading-relaxed max-w-[220px] mb-4">
+        왼쪽에 띄운 화상 팝업 창을 이 영역 위에 올려두면 오른쪽 교재를 가리지 않고 수업할 수 있습니다.
+      </p>
+      <div class="flex flex-col gap-2 w-full max-w-[180px]">
+        <button onclick="launchSplitVideo()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm">
+          화상창 다시 띄우기
+        </button>
+        <button onclick="toggleLeftSpacer()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-600 text-xs font-semibold transition">
+          전체 화면으로 돌아가기
+        </button>
+      </div>
+    </aside>
+
+    <!-- 메인 교재 보드 -->
+    <section id="teachingPanel" class="flex-1 flex flex-col bg-slate-50 overflow-hidden relative">
+
+      <!-- 교재 탭 네비게이션 + 단축키 배지 -->
+      <div class="bg-white border-b border-slate-200 px-4 pt-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-10">
+        <div class="flex items-center gap-1 overflow-x-auto">
+          <button id="tabBtn-phonics" onclick="switchTab('phonics')"
+            class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-700 whitespace-nowrap transition">
+            📚 파닉스 & 단어 드릴
+          </button>
+          <button id="tabBtn-chat" onclick="switchTab('chat')"
+            class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+            💬 말하기 드릴 (카톡형)
+          </button>
+          <button id="tabBtn-embed" onclick="switchTab('embed')"
+            class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+            🌐 내 교재 링크 띄우기
+          </button>
+        </div>
+
+        <!-- 단축키 안내 배지 -->
+        <div class="hidden xl:flex items-center gap-2 text-[11px] text-slate-500 pb-1.5">
+          <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 font-mono font-bold text-slate-700">Space</kbd> 정답</span>
+          <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 font-mono font-bold text-slate-700">S</kbd> 발음</span>
+          <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 font-mono font-bold text-slate-700">←/→</kbd> 이동</span>
+          <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 font-mono font-bold text-slate-700">D</kbd> 펜</span>
+          <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 font-mono font-bold text-slate-700">C</kbd> 지우기</span>
+        </div>
+      </div>
+
+      <!-- 교재 콘텐츠 영역 + 판서 캔버스 래퍼 -->
+      <div id="boardWorkspace" class="flex-1 relative overflow-hidden flex flex-col">
+
+        <!-- 실시간 판서(Drawing) 캔버스 오버레이 -->
+        <canvas id="drawingCanvas" class="absolute inset-0 z-20 pointer-events-none touch-none"></canvas>
+
+        <!-- 플로팅 판서 툴바 -->
+        <div class="absolute bottom-4 right-4 z-30 flex items-center gap-2 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl px-3 py-2">
+          <button id="penToggleBtn" onclick="togglePenMode()"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition bg-slate-100 text-slate-700 hover:bg-slate-200"
+            title="단축키: D">
+            <span>✏️</span>
+            <span id="penToggleLabel">펜 켜기 (D)</span>
+          </button>
+
+          <div class="h-5 w-px bg-slate-200"></div>
+
+          <!-- 색상 팔레트 -->
+          <div class="flex items-center gap-1.5">
+            <button onclick="setPenStyle('red')" id="swatch-red"
+              class="swatch-btn w-6 h-6 rounded-full bg-red-500 ring-2 ring-offset-2 ring-red-500 transition hover:scale-110" title="빨간 펜"></button>
+            <button onclick="setPenStyle('blue')" id="swatch-blue"
+              class="swatch-btn w-6 h-6 rounded-full bg-blue-600 ring-0 ring-offset-2 ring-blue-600 transition hover:scale-110" title="파란 펜"></button>
+            <button onclick="setPenStyle('highlighter')" id="swatch-highlighter"
+              class="swatch-btn w-6 h-6 rounded-full bg-yellow-300 border border-yellow-400 ring-0 ring-offset-2 ring-yellow-400 transition hover:scale-110" title="노란 형광펜"></button>
+          </div>
+
+          <div class="h-5 w-px bg-slate-200"></div>
+
+          <!-- 전체 지우기 -->
+          <button onclick="clearCanvas()"
+            class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition"
+            title="단축키: C">
+            지우기 (C)
+          </button>
+        </div>
+
+        <!-- ==================== TAB 1: 파닉스 & 단어 드릴 ==================== -->
+        <div id="tab-phonics" class="tab-content flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col items-center">
+          <div class="w-full max-w-4xl flex flex-col gap-5 pb-16">
+
+            <!-- 상단 툴바: O/X 채점기 + 보기 모드 + 단어 일괄 입력 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <!-- O / X 채점 카운터 -->
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-500 mr-1">선생님 채점:</span>
+                <button onclick="addScore('O')"
+                  class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-extrabold transition active:scale-95 flex items-center gap-1.5">
+                  <span>⭕ 맞음</span>
+                  <span id="scoreO" class="px-1.5 py-0.5 bg-white rounded-md text-emerald-700 shadow-sm">0</span>
+                </button>
+                <button onclick="addScore('X')"
+                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold transition active:scale-95 flex items-center gap-1.5">
+                  <span>❌ 다시</span>
+                  <span id="scoreX" class="px-1.5 py-0.5 bg-white rounded-md text-rose-700 shadow-sm">0</span>
+                </button>
+                <button onclick="resetScore()" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+                  초기화
+                </button>
+              </div>
+
+              <!-- 보기 모드 & 일괄 입력 -->
+              <div class="flex items-center gap-2">
+                <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <button id="viewFocusBtn" onclick="setVocabView('focus')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition">집중 카드</button>
+                  <button id="viewGridBtn" onclick="setVocabView('grid')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition">전체 목록</button>
+                </div>
+                <button onclick="openModal('vocabModal')"
+                  class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition flex items-center gap-1">
+                  <span>📝</span>
+                  <span>단어 일괄 입력</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- [보기 모드 1] 단일 카드 집중 모드 -->
+            <div id="vocabFocusView" class="w-full max-w-xl mx-auto flex flex-col items-center">
+              <div class="w-full flex items-center justify-between mb-3 px-1">
+                <span id="cardCounter" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">1 / 8</span>
+                <button onclick="toggleCardAnswer()" class="text-xs font-semibold text-slate-500 hover:text-indigo-600 transition">
+                  카드 클릭 또는 Space바로 정답 숨기기/보기
+                </button>
+              </div>
+
+              <!-- 메인 단어 카드 -->
+              <div id="vocabCard" onclick="toggleCardAnswer()"
+                class="w-full bg-white rounded-3xl border border-slate-200 shadow-md hover:shadow-lg transition-all p-8 sm:p-12 text-center cursor-pointer relative overflow-hidden">
+                <!-- 영어 단어 -->
+                <div id="cardEnglishWrap" class="my-4">
+                  <h3 id="cardWord" class="text-5xl sm:text-6xl font-black text-slate-900 tracking-tight">apple</h3>
+                </div>
+
+                <!-- 정답 가리기 마스크 (퀴즈 모드) -->
+                <div id="cardHiddenMask" class="hidden my-4 py-5 px-6 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-300">
+                  <p class="text-sm sm:text-base font-bold text-slate-500">🤔 영어로 어떻게 읽고 쓸까요? (클릭 / Space)</p>
+                </div>
+
+                <!-- 한국어 뜻 -->
+                <div class="mt-6 pt-6 border-t border-slate-100">
+                  <p id="cardKorean" class="text-xl sm:text-2xl font-bold text-indigo-700">사과</p>
+                </div>
+              </div>
+
+              <!-- 하단 버튼: 이전 / 발음 듣기 / 다음 -->
+              <div class="w-full flex items-center justify-between gap-3 mt-5">
+                <button onclick="prevCard()"
+                  class="px-4 py-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                  <span>←</span> <span>이전</span>
+                </button>
+
+                <button onclick="speakCurrentCard(event)"
+                  class="flex-1 max-w-xs py-3 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-sm font-bold shadow-md transition flex items-center justify-center gap-2">
+                  <span>🔊</span> <span>발음 듣기 (S)</span>
+                </button>
+
+                <button onclick="nextCard()"
+                  class="px-4 py-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+                  <span>다음</span> <span>→</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- [보기 모드 2] 플래시카드 그리드 모드 -->
+            <div id="vocabGridView" class="hidden w-full">
+              <div class="flex items-center justify-between mb-3 px-1">
+                <p class="text-xs text-slate-500">카드를 클릭하면 영어 단어를 숨기거나 볼 수 있습니다.</p>
+                <button onclick="toggleAllGridHidden()" id="gridHideAllBtn"
+                  class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition">
+                  영어 모두 숨기기
+                </button>
+              </div>
+              <div id="vocabGridContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                <!-- JS로 렌더링 -->
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ==================== TAB 2: 말하기 드릴 (카톡형) ==================== -->
+        <div id="tab-chat" class="tab-content hidden flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col items-center">
+          <div class="w-full max-w-2xl pb-20">
+            <!-- 상단 컨트롤 바 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-5 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-800">말하기 드릴 (한국어 → 영어)</h3>
+                <p class="text-xs text-slate-500">말풍선 클릭 또는 <strong>Space</strong>로 영어를 열고, <strong>S</strong>로 발음을 들으세요.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="toggleAllChatBtn" onclick="toggleAllChat()"
+                  class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+                  모두 보기
+                </button>
+                <button onclick="openModal('chatModal')"
+                  class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                  📝 대화 일괄 편집
+                </button>
+              </div>
+            </div>
+
+            <!-- 카톡 스타일 대화 목록 -->
+            <div id="chatContainer" class="flex flex-col gap-3.5">
+              <!-- JS로 렌더링 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 3: 내 교재 링크 띄우기 ==================== -->
+        <div id="tab-embed" class="tab-content hidden flex-1 flex flex-col overflow-hidden">
+          <!-- URL 입력 바 -->
+          <div class="bg-white border-b border-slate-200 p-3 flex flex-wrap items-center gap-2 shrink-0">
+            <span class="text-xs font-bold text-slate-600 pl-1">교재 주소:</span>
+            <input id="customUrlInput" type="url" placeholder="https://내교재.netlify.app 또는 https://내교재.vercel.app"
+              class="flex-1 min-w-[200px] text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 select-text" />
+            <button onclick="loadCustomUrl()"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold transition shadow-sm">
+              불러오기
+            </button>
+            <button onclick="openCustomUrlInNewTab()"
+              class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold transition">
+              새 창으로 열기 ↗
+            </button>
+          </div>
+
+          <!-- 임베드 영역 -->
+          <div class="flex-1 relative bg-slate-100 flex items-center justify-center">
+            <div id="embedPlaceholder" class="text-center p-8 max-w-md">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-3 text-2xl">🌐</div>
+              <h3 class="text-base font-extrabold text-slate-800 mb-1.5">기존 하우스픽 웹앱을 바로 띄워보세요</h3>
+              <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                만들어 두신 파닉스·그래머·리딩 앱의 <strong>Netlify 또는 Vercel 주소</strong>를 위에 붙여넣고 <strong>[불러오기]</strong>를 누르세요. 만약 화면이 차단된다면 <strong>[새 창으로 열기]</strong>를 사용할 수 있습니다.
+              </p>
+            </div>
+            <iframe id="customAppIframe" class="hidden w-full h-full border-0 bg-white" allow="autoplay; fullscreen"></iframe>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 3. 모달: 단어 일괄 입력 ==================== -->
+  <div id="vocabModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">단어 일괄 입력</h3>
+          <p class="text-xs text-slate-500">한 줄에 하나씩 <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600 font-bold">영어 / 한국어</code> 형식으로 입력하세요.</p>
+        </div>
+        <button onclick="closeModal('vocabModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+      </div>
+      <div class="p-6">
+        <textarea id="vocabBatchInput" rows="8"
+          class="w-full rounded-2xl border border-slate-300 bg-slate-50 p-3.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 select-text"
+          placeholder="apple / 사과&#10;brave / 용감한&#10;whisper / 속삭이다"></textarea>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button onclick="closeModal('vocabModal')" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-100 transition">취소</button>
+        <button onclick="saveVocabBatch()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 모달: 대화 일괄 편집 ==================== -->
+  <div id="chatModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">대화 일괄 편집</h3>
+          <p class="text-xs text-slate-500">한 줄에 하나씩 <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600 font-bold">A 또는 B / 한국어 / 영어</code> 형식으로 입력하세요.</p>
+        </div>
+        <button onclick="closeModal('chatModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+      </div>
+      <div class="p-6">
+        <textarea id="chatBatchInput" rows="9"
+          class="w-full rounded-2xl border border-slate-300 bg-slate-50 p-3.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 select-text"
+          placeholder="A / 안녕! 오늘 어땠어? / Hi! How was your day?&#10;B / 정말 재밌었어요! / It was really fun!"></textarea>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button onclick="closeModal('chatModal')" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-100 transition">취소</button>
+        <button onclick="saveChatBatch()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-xs sm:text-sm font-semibold shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+    알림 메시지
+  </div>
+
+  <!-- ==================== 5. JavaScript 로직 ==================== -->
+  <script>
+    // ---------------- 기본 샘플 데이터 ----------------
+    const DEFAULT_VOCAB = [
+      { word: 'apple', korean: '사과' },
+      { word: 'brave', korean: '용감한' },
+      { word: 'whisper', korean: '속삭이다' },
+      { word: 'butterfly', korean: '나비' },
+      { word: 'adventure', korean: '모험' },
+      { word: 'curious', korean: '호기심이 많은' },
+      { word: 'sunshine', korean: '햇빛 / 햇살' },
+      { word: 'celebrate', korean: '축하하다' }
+    ];
+
+    const DEFAULT_CHAT = [
+      { role: 'A', ko: '안녕! 오늘 학교에서 어땠어?', en: 'Hi! How was school today?', revealed: false },
+      { role: 'B', ko: '정말 재밌었어요! 미술 시간이 있었거든요.', en: 'It was really fun! We had art class.', revealed: false },
+      { role: 'A', ko: '우와, 멋지다! 무엇을 그렸니?', en: 'Wow, that sounds cool! What did you draw?', revealed: false },
+      { role: 'B', ko: '저는 귀여운 강아지를 그렸어요.', en: 'I drew a cute puppy.', revealed: false },
+      { role: 'A', ko: '잘했어! 나중에 선생님도 보여줄래?', en: 'Good job! Can you show me later?', revealed: false },
+      { role: 'B', ko: '네, 물론이죠!', en: 'Yes, of course!', revealed: false }
+    ];
+
+    // ---------------- 상태 관리 & localStorage ----------------
+    const STORAGE_VOCAB_KEY = 'howspeak_split_vocab_v1';
+    const STORAGE_CHAT_KEY = 'howspeak_split_chat_v1';
+
+    let vocabList = [];
+    let chatList = [];
+    let currentTab = 'phonics';
+    let vocabViewMode = 'focus'; // 'focus' | 'grid'
+    let currentCardIndex = 0;
+    let isCardAnswerHidden = false;
+    let gridHiddenMap = {};
+    let scoreO = 0;
+    let scoreX = 0;
+    let isLeftSpacerOn = false;
+    let lastSpokenChatIndex = -1;
+
+    function loadSavedData() {
+      try {
+        const savedVocab = localStorage.getItem(STORAGE_VOCAB_KEY);
+        vocabList = savedVocab ? JSON.parse(savedVocab) : [...DEFAULT_VOCAB];
+        if (!Array.isArray(vocabList) || vocabList.length === 0) vocabList = [...DEFAULT_VOCAB];
+      } catch {
+        vocabList = [...DEFAULT_VOCAB];
+      }
+
+      try {
+        const savedChat = localStorage.getItem(STORAGE_CHAT_KEY);
+        chatList = savedChat ? JSON.parse(savedChat) : DEFAULT_CHAT.map(c => ({ ...c, revealed: false }));
+        if (!Array.isArray(chatList) || chatList.length === 0) chatList = DEFAULT_CHAT.map(c => ({ ...c, revealed: false }));
+      } catch {
+        chatList = DEFAULT_CHAT.map(c => ({ ...c, revealed: false }));
+      }
+    }
+
+    // ---------------- 토스트 알림 ----------------
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2500);
+    }
+
+    // ---------------- 분할 창 화상 런처 ----------------
+    function handleProviderChange() {
+      const provider = document.getElementById('providerSelect').value;
+      const roomWrap = document.getElementById('roomInputWrap');
+      const customWrap = document.getElementById('customVideoUrlWrap');
+
+      if (provider === 'ffmuc' || provider === 'jitsi') {
+        roomWrap.classList.remove('hidden');
+        customWrap.classList.add('hidden');
+      } else if (provider === 'gmeet') {
+        roomWrap.classList.add('hidden');
+        customWrap.classList.add('hidden');
+      } else if (provider === 'custom') {
+        roomWrap.classList.add('hidden');
+        customWrap.classList.remove('hidden');
+      }
+    }
+
+    function getVideoRoomUrl() {
+      const provider = document.getElementById('providerSelect').value;
+      if (provider === 'gmeet') {
+        return 'https://meet.google.com/new';
+      }
+      if (provider === 'custom') {
+        let customUrl = document.getElementById('customVideoUrlInput').value.trim();
+        if (!customUrl) return '';
+        if (!/^https?:\/\//i.test(customUrl)) customUrl = 'https://' + customUrl;
+        return customUrl;
+      }
+      const rawRoom = document.getElementById('roomCodeInput').value.trim() || 'Howspeak-Room-01';
+      const safeRoom = encodeURIComponent(rawRoom.replace(/\s+/g, '-'));
+      const host = provider === 'ffmuc' ? 'meet.ffmuc.net' : 'meet.jit.si';
+      return `https://${host}/${safeRoom}`;
+    }
+
+    function launchSplitVideo() {
+      const url = getVideoRoomUrl();
+      if (!url) {
+        showToast('직접 입력할 화상 수업 링크(Zoom/Daily 등)를 먼저 입력해 주세요.');
+        document.getElementById('customVideoUrlInput').focus();
+        return;
+      }
+
+      const popupWidth = Math.round(screen.availWidth * 0.36);
+      const popupHeight = screen.availHeight;
+      const features = `left=0,top=0,width=${popupWidth},height=${popupHeight},resizable=yes,scrollbars=yes,status=no,toolbar=no,menubar=no`;
+
+      const popup = window.open(url, 'HowspeakVideoPopup', features);
+
+      const tipBanner = document.getElementById('tipBanner');
+      const tipContent = document.getElementById('tipContent');
+      tipBanner.classList.remove('hidden');
+
+      if (!popup || popup.closed || typeof popup.closed === 'undefined') {
+        // 팝업이 차단된 경우 폴백 링크 제공
+        tipContent.innerHTML = `
+          <span class="font-bold text-rose-600">⚠️ 팝업이 차단되었습니다:</span>
+          <span>브라우저 주소창 오른쪽의 팝업 차단을 허용하시거나, 아래 링크를 직접 클릭해 열어주세요 →</span>
+          <a href="${url}" target="_blank" rel="noopener noreferrer" class="underline font-extrabold text-indigo-700 hover:text-indigo-900">화상창 새 탭으로 열기 ↗</a>
+        `;
+        showToast('브라우저에서 팝업이 차단되었습니다. 상단 안내 바의 링크를 눌러주세요.');
+      } else {
+        popup.focus();
+        tipContent.innerHTML = `
+          <span class="font-bold text-emerald-700">✅ 화상창이 열렸습니다!</span>
+          <span>이 브라우저를 오른쪽(65%)에 배치하거나, 우측 상단 <strong>[왼쪽 35% 비우기]</strong>를 켜면 교재를 가리지 않고 수업할 수 있습니다.</span>
+        `;
+        showToast('화상 수업 창을 왼쪽에 띄웠습니다.');
+      }
+    }
+
+    function copyInviteLink() {
+      const url = getVideoRoomUrl();
+      if (!url) {
+        showToast('복사할 화상 링크를 먼저 입력해 주세요.');
+        return;
+      }
+      const tempInput = document.createElement('textarea');
+      tempInput.value = url;
+      tempInput.style.position = 'fixed';
+      tempInput.style.opacity = '0';
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('학생 초대 링크가 복사되었습니다! 카톡에 붙여넣어 보내세요.');
+      } catch {
+        showToast('복사에 실패했습니다.');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    // ---------------- 왼쪽 35% 여백 모드 토글 ----------------
+    function toggleLeftSpacer() {
+      isLeftSpacerOn = !isLeftSpacerOn;
+      const spacer = document.getElementById('leftSpacer');
+      const btn = document.getElementById('spacerToggleBtn');
+      const label = document.getElementById('spacerLabel');
+
+      if (isLeftSpacerOn) {
+        spacer.classList.remove('hidden', 'lg:hidden');
+        spacer.classList.add('hidden', 'lg:flex');
+        btn.classList.remove('bg-slate-100', 'border-slate-300', 'text-slate-700');
+        btn.classList.add('bg-indigo-100', 'border-indigo-300', 'text-indigo-800');
+        label.textContent = '전체 화면으로';
+        showToast('왼쪽 35% 여백 모드가 켜졌습니다.');
+      } else {
+        spacer.classList.remove('lg:flex');
+        spacer.classList.add('hidden', 'lg:hidden');
+        btn.classList.add('bg-slate-100', 'border-slate-300', 'text-slate-700');
+        btn.classList.remove('bg-indigo-100', 'border-indigo-300', 'text-indigo-800');
+        label.textContent = '왼쪽 35% 비우기';
+        showToast('전체 화면 모드로 전환되었습니다.');
+      }
+      setTimeout(resizeCanvas, 200);
+    }
+
+    // ---------------- 교재 탭 전환 ----------------
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('border-indigo-600', 'text-indigo-700', 'font-bold');
+        btn.classList.add('border-transparent', 'text-slate-500', 'font-semibold');
+      });
+      const activeBtn = document.getElementById(`tabBtn-${tabName}`);
+      activeBtn.classList.add('border-indigo-600', 'text-indigo-700', 'font-bold');
+      activeBtn.classList.remove('border-transparent', 'text-slate-500', 'font-semibold');
+
+      setTimeout(resizeCanvas, 50);
+    }
+
+    // ---------------- Web Speech API (영어 TTS) ----------------
+    let preferredVoice = null;
+    function loadVoices() {
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices.length) return;
+      preferredVoice =
+        voices.find(v => v.lang === 'en-US' && /Google US English|Samantha|Zira|Jenny|Aria|Victoria/i.test(v.name)) ||
+        voices.find(v => v.lang === 'en-US') ||
+        voices.find(v => v.lang.startsWith('en'));
+    }
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저는 음성 읽기를 지원하지 않습니다.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.9;
+      utterance.pitch = 1.0;
+      if (preferredVoice) utterance.voice = preferredVoice;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // ---------------- TAB 1: 파닉스 & 단어 드릴 ----------------
+    function addScore(type) {
+      if (type === 'O') scoreO++;
+      if (type === 'X') scoreX++;
+      document.getElementById('scoreO').textContent = scoreO;
+      document.getElementById('scoreX').textContent = scoreX;
+    }
+
+    function resetScore() {
+      scoreO = 0;
+      scoreX = 0;
+      document.getElementById('scoreO').textContent = '0';
+      document.getElementById('scoreX').textContent = '0';
+      showToast('채점 점수를 초기화했습니다.');
+    }
+
+    function setVocabView(mode) {
+      vocabViewMode = mode;
+      const focusView = document.getElementById('vocabFocusView');
+      const gridView = document.getElementById('vocabGridView');
+      const focusBtn = document.getElementById('viewFocusBtn');
+      const gridBtn = document.getElementById('viewGridBtn');
+
+      if (mode === 'focus') {
+        focusView.classList.remove('hidden');
+        gridView.classList.add('hidden');
+        focusBtn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm', 'font-bold');
+        focusBtn.classList.remove('text-slate-500', 'font-semibold');
+        gridBtn.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm', 'font-bold');
+        gridBtn.classList.add('text-slate-500', 'font-semibold');
+        renderVocabFocus();
+      } else {
+        focusView.classList.add('hidden');
+        gridView.classList.remove('hidden');
+        gridBtn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm', 'font-bold');
+        gridBtn.classList.remove('text-slate-500', 'font-semibold');
+        focusBtn.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm', 'font-bold');
+        focusBtn.classList.add('text-slate-500', 'font-semibold');
+        renderVocabGrid();
+      }
+    }
+
+    function renderVocabFocus() {
+      if (!vocabList.length) return;
+      if (currentCardIndex >= vocabList.length) currentCardIndex = 0;
+      const card = vocabList[currentCardIndex];
+      document.getElementById('cardCounter').textContent = `${currentCardIndex + 1} / ${vocabList.length}`;
+      document.getElementById('cardWord').textContent = card.word;
+      document.getElementById('cardKorean').textContent = card.korean;
+
+      const englishWrap = document.getElementById('cardEnglishWrap');
+      const hiddenMask = document.getElementById('cardHiddenMask');
+      if (isCardAnswerHidden) {
+        englishWrap.classList.add('hidden');
+        hiddenMask.classList.remove('hidden');
+      } else {
+        englishWrap.classList.remove('hidden');
+        hiddenMask.classList.add('hidden');
+      }
+    }
+
+    function toggleCardAnswer() {
+      isCardAnswerHidden = !isCardAnswerHidden;
+      renderVocabFocus();
+    }
+
+    function prevCard() {
+      if (!vocabList.length) return;
+      currentCardIndex = (currentCardIndex - 1 + vocabList.length) % vocabList.length;
+      isCardAnswerHidden = false;
+      renderVocabFocus();
+    }
+
+    function nextCard() {
+      if (!vocabList.length) return;
+      currentCardIndex = (currentCardIndex + 1) % vocabList.length;
+      isCardAnswerHidden = false;
+      renderVocabFocus();
+    }
+
+    function speakCurrentCard(e) {
+      if (e) e.stopPropagation();
+      if (!vocabList.length) return;
+      speakText(vocabList[currentCardIndex].word);
+    }
+
+    function renderVocabGrid() {
+      const container = document.getElementById('vocabGridContainer');
+      container.innerHTML = '';
+      vocabList.forEach((item, idx) => {
+        const isHidden = !!gridHiddenMap[idx];
+        const card = document.createElement('div');
+        card.onclick = () => {
+          gridHiddenMap[idx] = !gridHiddenMap[idx];
+          renderVocabGrid();
+        };
+        card.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between min-h-[120px]';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
+            <button onclick="event.stopPropagation(); speakText('${item.word.replace(/'/g, "\\'")}')"
+              class="w-7 h-7 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs transition" title="발음 듣기">🔊</button>
+          </div>
+          <div class="my-2 text-center">
+            ${
+              isHidden
+                ? `<div class="py-1.5 px-2 rounded-lg bg-slate-100 border border-dashed border-slate-300 text-xs font-bold text-slate-400">클릭해서 보기</div>`
+                : `<p class="text-lg font-black text-slate-900 break-words">${item.word}</p>`
+            }
+          </div>
+          <p class="text-xs font-bold text-indigo-600 text-center pt-2 border-t border-slate-100">${item.korean}</p>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function toggleAllGridHidden() {
+      const allHidden = vocabList.every((_, idx) => gridHiddenMap[idx]);
+      vocabList.forEach((_, idx) => {
+        gridHiddenMap[idx] = !allHidden;
+      });
+      document.getElementById('gridHideAllBtn').textContent = allHidden ? '영어 모두 숨기기' : '영어 모두 보기';
+      renderVocabGrid();
+    }
+
+    // ---------------- TAB 2: 말하기 드릴 (카톡형) ----------------
+    function renderChat() {
+      const container = document.getElementById('chatContainer');
+      container.innerHTML = '';
+
+      chatList.forEach((item, idx) => {
+        const isA = item.role.toUpperCase() === 'A';
+        const row = document.createElement('div');
+        row.className = `flex flex-col ${isA ? 'items-start' : 'items-end'} animate-fade-in`;
+
+        const bubbleBg = isA
+          ? 'bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-sm'
+          : 'bg-indigo-600 text-white rounded-2xl rounded-tr-sm';
+
+        const enBoxClass = isA
+          ? 'mt-2.5 pt-2.5 border-t border-slate-100 text-indigo-700 font-bold'
+          : 'mt-2.5 pt-2.5 border-t border-indigo-500/60 text-amber-200 font-bold';
+
+        const hiddenPromptClass = isA
+          ? 'mt-2 pt-2 border-t border-slate-100 text-xs text-slate-400 italic'
+          : 'mt-2 pt-2 border-t border-indigo-500/60 text-xs text-indigo-200 italic';
+
+        row.innerHTML = `
+          <span class="text-[11px] font-bold text-slate-400 mb-1 px-1">${isA ? 'A (선생님)' : 'B (학생)'}</span>
+          <div onclick="toggleChatBubble(${idx})" class="max-w-[85%] sm:max-w-[75%] p-4 shadow-sm cursor-pointer transition hover:brightness-95 ${bubbleBg}">
+            <p class="text-sm sm:text-base font-medium leading-snug">${item.ko}</p>
+            ${
+              item.revealed
+                ? `<div class="${enBoxClass} flex items-center justify-between gap-3">
+                     <span class="text-sm sm:text-base">${item.en}</span>
+                     <button onclick="event.stopPropagation(); speakChatLine(${idx})"
+                       class="shrink-0 w-8 h-8 rounded-full ${isA ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-600' : 'bg-indigo-500 hover:bg-indigo-400 text-white'} flex items-center justify-center transition"
+                       title="발음 듣기 (S)">🔊</button>
+                   </div>`
+                : `<div class="${hiddenPromptClass}">클릭해서 영어 문장 확인하기</div>`
+            }
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      const allRevealed = chatList.length > 0 && chatList.every(c => c.revealed);
+      document.getElementById('toggleAllChatBtn').textContent = allRevealed ? '모두 숨기기' : '모두 보기';
+    }
+
+    function toggleChatBubble(idx) {
+      chatList[idx].revealed = !chatList[idx].revealed;
+      if (chatList[idx].revealed) lastSpokenChatIndex = idx;
+      renderChat();
+    }
+
+    function speakChatLine(idx) {
+      lastSpokenChatIndex = idx;
+      speakText(chatList[idx].en);
+    }
+
+    function toggleAllChat() {
+      const allRevealed = chatList.every(c => c.revealed);
+      chatList.forEach(c => (c.revealed = !allRevealed));
+      renderChat();
+    }
+
+    // ---------------- 모달 (일괄 편집) ----------------
+    function openModal(id) {
+      if (id === 'vocabModal') {
+        document.getElementById('vocabBatchInput').value = vocabList.map(v => `${v.word} / ${v.korean}`).join('\n');
+      } else if (id === 'chatModal') {
+        document.getElementById('chatBatchInput').value = chatList.map(c => `${c.role} / ${c.ko} / ${c.en}`).join('\n');
+      }
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function saveVocabBatch() {
+      const raw = document.getElementById('vocabBatchInput').value.trim();
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      lines.forEach(line => {
+        const parts = line.split('/').map(p => p.trim());
+        if (parts.length >= 2 && parts[0]) {
+          parsed.push({ word: parts[0], korean: parts.slice(1).join(' / ') });
+        }
+      });
+
+      if (!parsed.length) {
+        showToast('형식에 맞는 단어를 1개 이상 입력해 주세요. (예: apple / 사과)');
+        return;
+      }
+
+      vocabList = parsed;
+      currentCardIndex = 0;
+      isCardAnswerHidden = false;
+      gridHiddenMap = {};
+      localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(vocabList));
+      renderVocabFocus();
+      renderVocabGrid();
+      closeModal('vocabModal');
+      showToast(`${vocabList.length}개의 단어가 저장되었습니다.`);
+    }
+
+    function saveChatBatch() {
+      const raw = document.getElementById('chatBatchInput').value.trim();
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      lines.forEach(line => {
+        const parts = line.split('/').map(p => p.trim());
+        if (parts.length >= 3) {
+          const role = parts[0].toUpperCase() === 'B' ? 'B' : 'A';
+          parsed.push({ role, ko: parts[1], en: parts.slice(2).join(' / '), revealed: false });
+        }
+      });
+
+      if (!parsed.length) {
+        showToast('형식에 맞는 대화를 1줄 이상 입력해 주세요. (예: A / 안녕 / Hi)');
+        return;
+      }
+
+      chatList = parsed;
+      lastSpokenChatIndex = -1;
+      localStorage.setItem(STORAGE_CHAT_KEY, JSON.stringify(chatList));
+      renderChat();
+      closeModal('chatModal');
+      showToast(`${chatList.length}줄의 대화가 저장되었습니다.`);
+    }
+
+    // ---------------- TAB 3: 내 교재 링크 띄우기 ----------------
+    function getNormalizedCustomAppUrl() {
+      let url = document.getElementById('customUrlInput').value.trim();
+      if (!url) return '';
+      if (!/^https?:\/\//i.test(url)) {
+        url = 'https://' + url;
+        document.getElementById('customUrlInput').value = url;
+      }
+      return url;
+    }
+
+    function loadCustomUrl() {
+      const url = getNormalizedCustomAppUrl();
+      if (!url) {
+        showToast('불러올 웹앱 주소를 입력해 주세요.');
+        return;
+      }
+      const iframe = document.getElementById('customAppIframe');
+      const placeholder = document.getElementById('embedPlaceholder');
+      iframe.src = url;
+      placeholder.classList.add('hidden');
+      iframe.classList.remove('hidden');
+      showToast('교재 웹앱을 불러오는 중입니다.');
+    }
+
+    function openCustomUrlInNewTab() {
+      const url = getNormalizedCustomAppUrl();
+      if (!url) {
+        showToast('새 창으로 열 웹앱 주소를 먼저 입력해 주세요.');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // ---------------- 실시간 판서 (Canvas Drawing) ----------------
+    const canvas = document.getElementById('drawingCanvas');
+    const ctx = canvas.getContext('2d');
+    let isPenActive = false;
+    let isDrawing = false;
+    let penColor = '#ef4444';
+    let penWidth = 3.5;
+
+    function resizeCanvas() {
+      const workspace = document.getElementById('boardWorkspace');
+      const rect = workspace.getBoundingClientRect();
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = canvas.width;
+      tempCanvas.height = canvas.height;
+      if (canvas.width > 0 && canvas.height > 0) {
+        tempCanvas.getContext('2d').drawImage(canvas, 0, 0);
+      }
+
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+
+      if (tempCanvas.width > 0 && tempCanvas.height > 0) {
+        ctx.drawImage(tempCanvas, 0, 0);
+      }
+    }
+
+    function togglePenMode() {
+      isPenActive = !isPenActive;
+      const btn = document.getElementById('penToggleBtn');
+      const label = document.getElementById('penToggleLabel');
+
+      if (isPenActive) {
+        canvas.classList.remove('pointer-events-none');
+        canvas.classList.add('pointer-events-auto', 'cursor-crosshair');
+        btn.classList.remove('bg-slate-100', 'text-slate-700');
+        btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+        label.textContent = '펜 끄기 (D)';
+        showToast('판서 펜이 켜졌습니다.');
+      } else {
+        canvas.classList.add('pointer-events-none');
+        canvas.classList.remove('pointer-events-auto', 'cursor-crosshair');
+        btn.classList.add('bg-slate-100', 'text-slate-700');
+        btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+        label.textContent = '펜 켜기 (D)';
+      }
+    }
+
+    function setPenStyle(style) {
+      document.querySelectorAll('.swatch-btn').forEach(b => b.classList.replace('ring-2', 'ring-0'));
+      document.getElementById(`swatch-${style}`).classList.replace('ring-0', 'ring-2');
+
+      if (style === 'red') {
+        penColor = '#ef4444';
+        penWidth = 3.5;
+      } else if (style === 'blue') {
+        penColor = '#2563eb';
+        penWidth = 3.5;
+      } else if (style === 'highlighter') {
+        penColor = 'rgba(250, 204, 21, 0.42)';
+        penWidth = 18;
+      }
+      if (!isPenActive) togglePenMode();
+    }
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      showToast('판서를 모두 지웠습니다.');
+    }
+
+    function getPointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    function startDraw(e) {
+      if (!isPenActive) return;
+      isDrawing = true;
+      const pos = getPointerPos(e);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+      ctx.strokeStyle = penColor;
+      ctx.lineWidth = penWidth;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+    }
+
+    function draw(e) {
+      if (!isDrawing || !isPenActive) return;
+      if (e.touches) e.preventDefault();
+      const pos = getPointerPos(e);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+    }
+
+    function endDraw() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      ctx.closePath();
+    }
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', draw);
+    window.addEventListener('mouseup', endDraw);
+
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    window.addEventListener('touchend', endDraw);
+
+    // ---------------- 키보드 단축키 ----------------
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'd') {
+        e.preventDefault();
+        togglePenMode();
+      } else if (key === 'c') {
+        e.preventDefault();
+        clearCanvas();
+      } else if (key === 's') {
+        e.preventDefault();
+        if (currentTab === 'phonics') {
+          speakCurrentCard();
+        } else if (currentTab === 'chat') {
+          const idx = lastSpokenChatIndex >= 0 ? lastSpokenChatIndex : chatList.findIndex(c => c.revealed);
+          if (idx >= 0 && chatList[idx]) speakText(chatList[idx].en);
+        }
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (currentTab === 'phonics' && vocabViewMode === 'focus') {
+          toggleCardAnswer();
+        } else if (currentTab === 'chat') {
+          const nextHidden = chatList.findIndex(c => !c.revealed);
+          if (nextHidden !== -1) {
+            chatList[nextHidden].revealed = true;
+            lastSpokenChatIndex = nextHidden;
+            renderChat();
+          }
+        }
+      } else if (currentTab === 'phonics' && vocabViewMode === 'focus') {
+        if (e.key === 'ArrowRight') nextCard();
+        if (e.key === 'ArrowLeft') prevCard();
+      }
+    });
+
+    // ---------------- 초기화 ----------------
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      loadSavedData();
+      renderVocabFocus();
+      renderVocabGrid();
+      renderChat();
+      resizeCanvas();
+    };
+  </script>
+</body>
+</html>
